@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f5fa">
+<title>캘린더</title>
+<style>
+/* ---------- 테마 ---------- */
+:root{
+  --acc:#6366f1;--acc2:#8b5cf6;--acc-soft:rgba(99,102,241,.12);
+  --bg:#f4f5fa;--bg0:#ffffff;--bg1:#f8f9fc;--line:#e6e8f0;--text:#17181f;--sub:#6b7080;--dim:#c2c6d3;
+  --red:#f43f5e;--blue:#3b82f6;--r:16px;
+  --shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px rgba(16,24,40,.06);
+  color-scheme:light;
+}
+[data-theme=dark]{
+  --bg:#0e0f14;--bg0:#171922;--bg1:#1c1e28;--line:#2a2d3a;--text:#eceef6;--sub:#9096a8;--dim:#4a4f60;
+  --red:#fb7185;--blue:#60a5fa;--acc-soft:rgba(129,140,248,.16);
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+
+/* ---------- 기본 ---------- */
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:"NanumGothic","나눔고딕","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  color:var(--text);background:var(--bg);font-size:14px;
+  display:flex;flex-direction:column;overflow:hidden;
+  -webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;
+}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+[hidden]{display:none!important}
+
+/* ---------- 헤더 ---------- */
+header{display:flex;align-items:center;gap:12px;padding:14px 20px;background:var(--bg0);border-bottom:1px solid var(--line);flex-shrink:0}
+.menu{display:none;width:40px;height:40px;border-radius:12px;font-size:18px;place-items:center;background:var(--bg1)}
+.brand{font-weight:800;font-size:19px;letter-spacing:-.4px;background:linear-gradient(135deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap}
+.theme{width:36px;height:36px;border-radius:12px;font-size:16px;display:grid;place-items:center;background:var(--bg1);border:1px solid var(--line)}
+.theme:hover{background:var(--acc-soft)}
+.search{margin-left:auto;display:flex;align-items:center;gap:6px;background:var(--bg1);border:1px solid var(--line);border-radius:12px;height:38px;width:280px;padding:0 12px;transition:border-color .2s,box-shadow .2s}
+.search:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
+.search input{border:0;outline:0;background:transparent;flex:1;min-width:0}
+
+/* ---------- 레이아웃 ---------- */
+.main{flex:1;display:flex;min-height:0}
+aside{width:260px;padding:18px 16px;border-right:1px solid var(--line);background:var(--bg0);overflow:auto;flex-shrink:0;display:flex;flex-direction:column;gap:20px}
+section{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+.scrim{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:19}
+
+/* ---------- 사이드바 ---------- */
+.write{height:44px;border-radius:12px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-weight:700;box-shadow:0 6px 16px rgba(99,102,241,.3);transition:transform .15s,filter .15s}
+.write:hover{filter:brightness(1.06)}
+.write:active{transform:scale(.98)}
+.card-s{background:var(--bg1);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.mini-h{display:flex;align-items:center;justify-content:space-between;font-weight:700;margin-bottom:8px;padding:0 2px}
+.mini-h button{width:26px;height:26px;border-radius:8px;color:var(--sub)}
+.mini-h button:hover{background:var(--acc-soft);color:var(--acc)}
+.mini-g{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12px;row-gap:2px}
+.mini-g .dow{color:var(--sub);padding:4px 0;font-size:11px}
+.mini-g .d{height:28px;width:28px;margin:auto;border-radius:50%;line-height:28px;cursor:pointer;transition:background .15s}
+.mini-g .d:hover{background:var(--acc-soft)}
+.mini-g .d.other{color:var(--dim)}
+.mini-g .d.sun{color:var(--red)}.mini-g .d.sat{color:var(--blue)}
+.mini-g .d.today{background:var(--acc);color:#fff;font-weight:700}
+.mini-g .d.sel:not(.today){box-shadow:inset 0 0 0 1.5px var(--acc)}
+.cals h4{font-size:12px;color:var(--sub);margin-bottom:6px;font-weight:700;letter-spacing:.3px}
+.cals label{display:flex;align-items:center;gap:10px;padding:7px 6px;border-radius:10px;cursor:pointer}
+.cals label:hover{background:var(--bg1)}
+.cals input{display:none}
+.cals .box{width:16px;height:16px;border-radius:5px;border:2px solid var(--c);flex-shrink:0;transition:background .15s}
+.cals input:checked+.box{background:var(--c)}
+
+/* ---------- 툴바 ---------- */
+.bar{display:flex;align-items:center;gap:8px;padding:18px 20px 12px;flex-shrink:0}
+.bar h2{font-size:22px;font-weight:800;letter-spacing:-.4px;min-width:150px;white-space:nowrap}
+.pill{height:34px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg0);font-weight:600;transition:background .15s;white-space:nowrap}
+.pill:hover{background:var(--bg1)}
+.nav{width:34px;padding:0;font-size:16px}
+.seg{margin-left:auto;display:flex;background:var(--bg1);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.seg button{height:28px;padding:0 14px;border-radius:8px;font-weight:600;color:var(--sub)}
+.seg button.on{background:var(--bg0);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+
+/* ---------- 월 보기 ---------- */
+.cal{flex:1;display:grid;grid-template-rows:30px 1fr;min-height:0;margin:0 18px 18px;background:var(--bg0);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow)}
+.dows,.weeks{display:grid;grid-template-columns:repeat(7,1fr)}
+.dows div{text-align:center;line-height:30px;font-size:12px;color:var(--sub);font-weight:600;border-bottom:1px solid var(--line);background:var(--bg1)}
+.dows .s0{color:var(--red)}.dows .s6{color:var(--blue)}
+.weeks{grid-auto-rows:1fr;min-height:0}
+.cell{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 6px 4px;overflow:hidden;cursor:pointer;min-width:0;transition:background .15s}
+.cell:nth-child(7n){border-right:0}
+.cell:hover{background:var(--bg1)}
+.cell.other .num{opacity:.35}
+.num{display:inline-flex;align-items:center;justify-content:center;font-size:13px;min-width:24px;height:24px;padding:0 4px;border-radius:12px;font-weight:600}
+.cell.sun .num{color:var(--red)}.cell.sat .num{color:var(--blue)}.cell.hol .num{color:var(--red)}
+.cell.today .num{background:var(--acc);color:#fff;font-weight:700}
+.cell.sel{background:var(--acc-soft)}
+.hn{display:block;font-size:10.5px;color:var(--red);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:2px}
+.evs{display:flex;flex-direction:column}
+.ev{display:flex;align-items:center;gap:5px;font-size:12px;height:20px;line-height:20px;padding:0 6px;margin-top:2px;border-radius:6px;white-space:nowrap;overflow:hidden;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--text)}
+.ev::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--c);flex-shrink:0}
+.ev .tx{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ev b{font-weight:500;color:var(--sub);font-size:11px}
+.more{font-size:11px;color:var(--sub);padding:2px 4px}
+
+/* ---------- 연 보기 ---------- */
+.year{flex:1;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:14px;padding:14px;overflow:auto;min-height:0}
+.mb{border:1px solid var(--line);border-radius:14px;padding:12px;cursor:pointer;background:var(--bg1);min-height:0;transition:transform .15s,border-color .15s}
+.mb:hover{border-color:var(--acc);transform:translateY(-2px)}
+.mb h5{font-size:15px;margin-bottom:6px;font-weight:800}
+.mg{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:11px;row-gap:2px}
+.mg .dw{color:var(--sub);padding-bottom:2px}
+.mg .d{height:20px;line-height:20px;position:relative}
+.mg .d.sun{color:var(--red)}.mg .d.sat{color:var(--blue)}.mg .d.o{color:var(--dim)}
+.mg .d.t{background:var(--acc);color:#fff;border-radius:50%;font-weight:700}
+.mg .d i{position:absolute;bottom:1px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%}
+.mg .d.t i{display:none}
+
+/* ---------- 지출 보기 ---------- */
+.xp{flex:1;overflow:auto;padding:4px 18px 110px;display:flex;flex-direction:column;gap:14px;min-height:0}
+.xp-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.xp-label{color:var(--sub);font-size:13px}
+.xp-total{font-size:30px;font-weight:800;letter-spacing:-.6px;margin-top:2px;background:linear-gradient(135deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.xp-sub{font-size:12px;color:var(--sub);margin-top:2px}
+.pill.acc{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;border-color:transparent}
+.xp-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:var(--bg0);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:4px;min-width:0}
+.stat span{font-size:12px;color:var(--sub)}
+.stat b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xp-grid{display:grid;grid-template-columns:1fr 1.4fr;gap:14px}
+.panel{background:var(--bg0);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--shadow);min-width:0}
+.panel h4{font-size:14px;font-weight:800;margin-bottom:12px}
+.donut{width:170px;height:170px;border-radius:50%;margin:4px auto 14px;position:relative}
+.hole{position:absolute;inset:26px;border-radius:50%;background:var(--bg0);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 8px}
+.hole small{font-size:11px;color:var(--sub)}
+.hole b{font-size:13px;white-space:nowrap}
+.legend{display:flex;flex-direction:column;gap:8px}
+.lg{display:grid;grid-template-columns:10px 1fr auto auto;gap:8px;align-items:center;font-size:13px}
+.lg i{width:10px;height:10px;border-radius:50%}
+.lg em{font-style:normal;color:var(--sub);font-size:12px}
+.lg b{font-weight:700}
+.xbars{display:flex;align-items:stretch;gap:3px;height:200px}
+.xbar-col{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px}
+.xbar-track{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center}
+.xbar{width:100%;max-width:14px;background:linear-gradient(180deg,var(--acc2),var(--acc));border-radius:6px 6px 2px 2px;min-height:2px}
+.xbar-col span{font-size:10px;color:var(--sub)}
+.x-item{display:flex;align-items:center;gap:12px;padding:12px 10px;border-radius:12px;cursor:pointer;transition:background .15s}
+.x-item:hover{background:var(--bg1)}
+.x-item>i{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.x-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.x-main b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.x-main small{color:var(--sub);font-size:12px}
+.x-item strong{font-size:14px;white-space:nowrap}
+.amt{display:flex;align-items:center;gap:8px;border-bottom:2px solid var(--line);padding-bottom:4px;transition:border-color .15s}
+.amt:focus-within{border-bottom-color:var(--acc)}
+.amt input{border:0!important;background:transparent!important;font-size:30px;font-weight:800;height:50px;padding:0!important;box-shadow:none!important;border-radius:0!important;flex:1;min-width:0}
+.amt span{color:var(--sub);font-weight:700;font-size:18px}
+
+/* ---------- 모바일 일정 목록 (월 보기 아래) ---------- */
+.agenda{display:none;margin:0 10px 100px;background:var(--bg0);border:1px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:var(--shadow)}
+.agenda h3{font-size:15px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between}
+.ag-item{padding:11px 12px;border-radius:12px;cursor:pointer;background:var(--bg1);margin-bottom:8px;border-left:4px solid var(--c)}
+.ag-item small{color:var(--sub);display:block;font-size:12px;margin-top:2px}
+.ag-empty{color:var(--sub);font-size:13px;padding:6px 0 2px}
+
+.fab{display:none;position:fixed;right:18px;bottom:22px;width:58px;height:58px;border-radius:18px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-size:28px;box-shadow:0 10px 24px rgba(99,102,241,.45);z-index:5;place-items:center}
+
+/* ---------- 모달 ---------- */
+.modal{position:fixed;inset:0;background:rgba(10,12,20,.45);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:none;place-items:center;z-index:30;padding:16px}
+.modal.on{display:grid}
+.card{background:var(--bg0);width:460px;max-width:100%;border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,.3);overflow:hidden;max-height:92vh;display:flex;flex-direction:column}
+.card h3{padding:18px 22px 6px;font-size:16px;font-weight:800}
+.form{padding:12px 22px 18px;display:grid;gap:12px;overflow:auto}
+input[type=text],input[type=date],input[type=time],select,textarea{width:100%;height:42px;min-width:0;border:1px solid var(--line);background:var(--bg1);border-radius:12px;padding:0 12px;outline:0;transition:border-color .15s,box-shadow .15s;-webkit-appearance:none;appearance:none}
+textarea{height:76px;padding:10px 12px;resize:none}
+select{background-image:linear-gradient(45deg,transparent 50%,var(--sub) 50%),linear-gradient(135deg,var(--sub) 50%,transparent 50%);background-position:calc(100% - 18px) 18px,calc(100% - 13px) 18px;background-size:5px 5px;background-repeat:no-repeat}
+input:focus,select:focus,textarea:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
+.title{height:48px!important;font-size:18px;font-weight:700;border:0!important;border-bottom:2px solid var(--line)!important;border-radius:0!important;background:transparent!important;padding:0!important}
+.title:focus{border-bottom-color:var(--acc)!important;box-shadow:none!important}
+.row{display:flex;gap:8px;align-items:center}
+.row span{color:var(--sub);flex-shrink:0}
+.row input{flex:1}
+.btn-file{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:12px;border:1px dashed var(--line);cursor:pointer;color:var(--sub);background:var(--bg1)}
+.btn-file:hover{border-color:var(--acc);color:var(--acc)}
+#fImgBox{position:relative}
+#fImgPrev{width:100%;max-height:200px;object-fit:cover;border-radius:12px;display:block}
+#fImgRm{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.6);color:#fff;border-radius:8px;padding:5px 10px;font-size:12px}
+.foot{padding:14px 22px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+.foot button{height:40px;padding:0 18px;border-radius:12px;font-weight:600;background:var(--bg1);border:1px solid var(--line)}
+.foot .ok{background:linear-gradient(135deg,var(--acc),var(--acc2));border-color:transparent;color:#fff;box-shadow:0 6px 14px rgba(99,102,241,.3)}
+.foot .del{margin-right:auto;color:var(--red)}
+
+/* ---------- 모바일 ---------- */
+@media (max-width:720px){
+  header{padding:10px 12px;gap:8px}
+  .menu{display:grid}
+  .brand{font-size:17px}
+  .theme{width:36px;height:36px}
+  .search{width:auto;flex:1;height:36px;margin-left:0}
+  aside{position:fixed;top:0;left:0;bottom:0;width:284px;z-index:20;transform:translateX(-102%);transition:transform .25s ease;box-shadow:var(--shadow);padding-top:calc(18px + env(safe-area-inset-top))}
+  aside.open{transform:none}
+  .scrim.on{display:block}
+  .main{position:relative}
+  section{overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .bar{padding:12px 14px 8px;flex-wrap:wrap;row-gap:8px}
+  .bar h2{font-size:19px;min-width:0;flex:1}
+  .bar .nav{width:30px;height:30px}
+  .bar .pill{height:30px;padding:0 10px;font-size:13px}
+  .print{display:none}
+  .seg{margin-left:0;order:3;width:100%}
+  .seg button{flex:1;height:30px}
+  .cal{flex:none;margin:0 10px;grid-template-rows:26px auto}
+  .dows div{font-size:11px;line-height:26px}
+  .weeks{grid-template-rows:none!important;grid-auto-rows:minmax(58px,auto)!important}
+  .cell{padding:4px 2px 4px;text-align:center}
+  .num{min-width:26px;height:26px;display:flex;margin:0 auto}
+  .hn,.more{display:none}
+  .evs{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:3px;margin-top:4px}
+  .ev{width:6px;height:6px;padding:0;margin:0;border-radius:50%;background:var(--c);font-size:0;color:transparent}
+  .ev::before,.ev .tx,.ev b{display:none}
+  .year{grid-template-columns:1fr 1fr;gap:10px;padding:10px}
+  .mb{padding:8px}
+  .mg{font-size:10px}
+  .agenda{display:block}
+  .fab{display:grid}
+  .xp{padding:4px 12px 110px}
+  .xp-grid{grid-template-columns:1fr}
+  .stat b{font-size:13px}
+  .xp-total{font-size:26px}
+  .xbars{height:150px}
+  .modal{place-items:end stretch;padding:0}
+  .card{width:100%;max-width:none;border-radius:22px 22px 0 0;max-height:90vh;padding-bottom:env(safe-area-inset-bottom)}
+  .row{flex-wrap:wrap}
+  .row input{min-width:0}
+  .row span{display:none}
+  .row input[type=date]{flex:1 1 45%}
+}
+
+/* ---------- 출력 ---------- */
+@media print{
+  @page{size:landscape;margin:10mm}
+  :root,[data-theme=dark]{--bg:#fff;--bg0:#fff;--bg1:#fafafb;--line:#e6e8f0;--text:#17181f;--sub:#6b7080;--dim:#c2c6d3;--red:#f43f5e;--blue:#3b82f6;--acc:#6366f1;--acc2:#8b5cf6;--acc-soft:rgba(99,102,241,.12);--shadow:none;color-scheme:light}
+  body{height:auto;display:block;overflow:visible;background:#fff}
+  header,aside,.scrim,.bar button,.seg,.print,.modal,.fab,.agenda,.menu{display:none!important}
+  .main,section{display:block;overflow:visible}
+  .bar{padding:0 0 8px}
+  .cal{height:auto;display:block;margin:0;box-shadow:none}
+  .weeks{grid-auto-rows:minmax(80px,auto)}
+  .cell,.mb{break-inside:avoid}
+  .year{overflow:visible;height:auto}
+}
+</style>
+</head>
+<body>
+<header>
+  <button class="icon menu" id="menuBtn" aria-label="사이드바 열기">☰</button>
+  <div class="brand">캘린더</div>
+  <button class="theme" id="theme" title="다크 모드">🌙</button>
+  <div class="search"><span aria-hidden="true">🔍</span><input id="q" placeholder="일정 검색" aria-label="일정 검색"></div>
+</header>
+
+<div class="scrim" id="scrim"></div>
+
+<div class="main">
+  <aside id="side">
+    <button class="write" id="writeBtn">+ 일정 쓰기</button>
+    <div class="card-s">
+      <div class="mini-h"><button id="mp" aria-label="이전 달">‹</button><span id="mt"></span><button id="mn" aria-label="다음 달">›</button></div>
+      <div class="mini-g" id="mg"></div>
+    </div>
+    <div class="cals"><h4>내 캘린더</h4><div id="calList"></div></div>
+  </aside>
+
+  <section>
+    <div class="bar">
+      <h2 id="title"></h2>
+      <button class="pill nav" id="prev" aria-label="이전">‹</button>
+      <button class="pill nav" id="next" aria-label="다음">›</button>
+      <button class="pill" id="todayBtn">오늘</button>
+      <div class="seg"><button id="vY">연</button><button id="vM" class="on">월</button><button id="vX">지출</button></div>
+      <button class="pill print" id="printBtn">🖨 출력</button>
+    </div>
+    <div class="cal" id="cal">
+      <div class="dows" id="dows"><div class="s0">일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div class="s6">토</div></div>
+      <div class="weeks" id="weeks"></div>
+    </div>
+    <div class="agenda" id="agenda" hidden></div>
+    <div class="xp" id="xp" hidden></div>
+  </section>
+</div>
+
+<button class="fab" id="fab" aria-label="일정 추가">+</button>
+
+<div class="modal" id="xModal">
+  <div class="card">
+    <h3 id="xh">지출 추가</h3>
+    <div class="form">
+      <div class="amt"><input type="number" id="xAmt" inputmode="numeric" placeholder="0" min="0"><span>원</span></div>
+      <div class="row"><input type="date" id="xDate"><select id="xCat"></select></div>
+      <input type="text" id="xMemo" placeholder="내용 (예: 점심 식사)">
+    </div>
+    <div class="foot"><button class="del" id="xDel">삭제</button><button id="xCancel">취소</button><button class="ok" id="xSave">저장</button></div>
+  </div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="card">
+    <h3 id="mh">일정 쓰기</h3>
+    <div class="form">
+      <input type="text" class="title" id="fTitle" placeholder="일정 제목">
+      <div class="row"><input type="date" id="fStart"><span>~</span><input type="date" id="fEnd"></div>
+      <div class="row"><input type="time" id="fTime"><span>비우면 종일</span></div>
+      <select id="fCal"></select>
+      <textarea id="fMemo" placeholder="메모"></textarea>
+      <div><label class="btn-file">🖼 이미지 첨부<input type="file" id="fImg" accept="image/*" hidden></label></div>
+      <div id="fImgBox" hidden><img id="fImgPrev" alt=""><button id="fImgRm" type="button">✕ 삭제</button></div>
+    </div>
+    <div class="foot"><button class="del" id="fDel">삭제</button><button id="fCancel">취소</button><button class="ok" id="fSave">저장</button></div>
+  </div>
+</div>
+
+<script>
+const CALS=[
+  {id:'my',name:'내 캘린더',c:'#f43f5e'},{id:'work',name:'업무',c:'#3b82f6'},
+  {id:'study',name:'공부',c:'#f59e0b'},{id:'etc',name:'기타',c:'#8b5cf6'},
+  {id:'health',name:'운동',c:'#10b981'},{id:'family',name:'가족',c:'#ec4899'}
+];
+// 공휴일 (음력 명절은 연도별로 직접 입력)
+const HOL={'01-01':'신정','03-01':'삼일절','05-05':'어린이날','06-06':'현충일','08-15':'광복절','10-03':'개천절','10-09':'한글날','12-25':'성탄절'};
+const HOLY={
+  2026:{'02-16':'설날 연휴','02-17':'설날','02-18':'설날 연휴','03-02':'대체공휴일','05-24':'부처님오신날','05-25':'대체공휴일','06-03':'지방선거','08-17':'대체공휴일','09-24':'추석 연휴','09-25':'추석','09-26':'추석 연휴','09-28':'대체공휴일','10-05':'대체공휴일'},
+  2027:{'02-05':'설날 연휴','02-06':'설날','02-07':'설날 연휴','02-08':'대체공휴일','05-13':'부처님오신날','09-14':'추석 연휴','09-15':'추석','09-16':'추석 연휴'}
+};
+
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const holiday=d=>{const k=key(d).slice(5);return (HOLY[d.getFullYear()]||{})[k]||HOL[k]||''};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const calOf=id=>CALS.find(c=>c.id===id)||CALS[0];
+const isMobile=()=>matchMedia('(max-width:720px)').matches;
+
+const store={
+  get(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){if(e&&e.name==='QuotaExceededError')alert('저장 공간이 부족합니다. 첨부 이미지를 줄이거나 삭제해 주세요.')}}
+};
+let events=store.get('ncal-events',[]);
+let hidden=store.get('ncal-hidden',[]);
+const save=()=>{store.set('ncal-events',events);store.set('ncal-hidden',hidden)};
+
+const today=new Date();
+let cur=new Date(today.getFullYear(),today.getMonth(),1), sel=new Date(today);
+let query='', editing=null, pendingImg='', view='month';
+
+if(!events.length){ // 첫 방문 샘플
+  const t=key(today), n=new Date(today);n.setDate(n.getDate()+2);
+  events=[
+    {id:1,title:'캘린더 사용해보기',start:t,end:t,time:'10:00',cal:'my',memo:''},
+    {id:2,title:'팀 미팅',start:key(n),end:key(n),time:'14:00',cal:'work',memo:''}
+  ];
+}
+
+/* ---------- 사이드 캘린더 목록 ---------- */
+function renderCalList(){
+  $('calList').innerHTML=CALS.map(c=>`<label><input type="checkbox" data-id="${c.id}" ${hidden.includes(c.id)?'':'checked'}><span class="box" style="--c:${c.c}"></span>${c.name}</label>`).join('');
+  $('calList').querySelectorAll('input').forEach(i=>i.onchange=()=>{
+    hidden=i.checked?hidden.filter(x=>x!==i.dataset.id):[...hidden,i.dataset.id];save();render();
+  });
+  $('fCal').innerHTML=CALS.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+}
+
+function eventsOn(k){
+  return events.filter(e=>!hidden.includes(e.cal)&&e.start<=k&&k<=e.end&&(!query||e.title.includes(query)||(e.memo||'').includes(query)))
+    .sort((a,b)=>(a.time||'')<(b.time||'')?-1:1);
+}
+
+/* ---------- 렌더링 ---------- */
+function render(){
+  const ex=view==='exp';
+  $('cal').hidden=ex;
+  $('xp').hidden=!ex;
+  if(ex){renderExpense();return}
+  if(view==='year') renderYear(); else renderMonth();
+  renderAgenda();
+}
+
+/* ---------- 지출 ---------- */
+const XCATS=[
+  {id:'food',name:'식비',c:'#f97316'},{id:'trans',name:'교통',c:'#3b82f6'},
+  {id:'shop',name:'쇼핑',c:'#ec4899'},{id:'cult',name:'문화',c:'#8b5cf6'},
+  {id:'life',name:'생활',c:'#10b981'},{id:'etc',name:'기타',c:'#64748b'}
+];
+const xcatOf=id=>XCATS.find(c=>c.id===id)||XCATS[XCATS.length-1];
+const won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
+let xpenses=store.get('ncal-expenses',null);
+if(!xpenses){ // 첫 방문 샘플 (삭제 가능)
+  const t=key(today), y=today.getFullYear(), m=today.getMonth();
+  xpenses=[
+    {id:101,date:t,amount:12500,cat:'food',memo:'점심'},
+    {id:102,date:t,amount:3200,cat:'trans',memo:'버스'},
+    {id:103,date:key(new Date(y,m,Math.max(1,today.getDate()-3))),amount:45000,cat:'shop',memo:'생활용품'}
+  ];
+  store.set('ncal-expenses',xpenses);
+}
+let editingX=null;
+const saveX=()=>store.set('ncal-expenses',xpenses);
+const monthX=(y,m)=>{const p=`${y}-${pad(m+1)}`;return xpenses.filter(x=>x.date.startsWith(p))};
+
+function renderExpense(){
+  const y=cur.getFullYear(),m=cur.getMonth();
+  $('title').textContent=`${y}. ${m+1}. 지출`;
+  const list=monthX(y,m).sort((a,b)=>a.date<b.date?1:-1);
+  const pm=m===0?11:m-1, py=m===0?y-1:y;
+  const prevTotal=monthX(py,pm).reduce((s,x)=>s+x.amount,0);
+  const total=list.reduce((s,x)=>s+x.amount,0);
+  const days=new Date(y,m+1,0).getDate();
+  const diff=prevTotal?Math.round((total-prevTotal)/prevTotal*100):null;
+  const sums=XCATS.map(c=>({...c,sum:list.filter(x=>x.cat===c.id).reduce((s,x)=>s+x.amount,0)})).filter(c=>c.sum>0).sort((a,b)=>b.sum-a.sum);
+  let acc=0;
+  const grad=sums.length?`conic-gradient(${sums.map(c=>{const a=acc;acc+=c.sum/total*100;return `${c.c} ${a.toFixed(2)}% ${acc.toFixed(2)}%`}).join(',')})`:'var(--line)';
+  const daily=Array(days).fill(0);
+  list.forEach(x=>daily[+x.date.slice(8)-1]+=x.amount);
+  const maxD=Math.max(1,...daily);
+  const top=sums[0];
+  $('xp').innerHTML=`
+    <div class="xp-head">
+      <div>
+        <div class="xp-label">이번 달 총 지출</div>
+        <div class="xp-total">${won(total)}</div>
+        <div class="xp-sub">${diff===null?'지난달 기록 없음':`지난달보다 ${diff>=0?'+':''}${diff}%`}</div>
+      </div>
+      <button class="pill acc" id="xAdd">+ 지출 추가</button>
+    </div>
+    <div class="xp-stats">
+      <div class="stat"><span>건수</span><b>${list.length}건</b></div>
+      <div class="stat"><span>일평균</span><b>${won(total/days)}</b></div>
+      <div class="stat"><span>가장 많이 쓴 곳</span><b>${top?esc(top.name):'-'}</b></div>
+    </div>
+    <div class="xp-grid">
+      <div class="panel"><h4>카테고리별</h4>
+        ${sums.length?`<div class="donut" style="background:${grad}"><div class="hole"><small>합계</small><b>${won(total)}</b></div></div>
+        <div class="legend">${sums.map(c=>`<div class="lg"><i style="background:${c.c}"></i><span>${c.name}</span><em>${Math.round(c.sum/total*100)}%</em><b>${won(c.sum)}</b></div>`).join('')}</div>`:'<div class="ag-empty">지출이 없어요</div>'}
+      </div>
+      <div class="panel"><h4>일별 지출</h4>
+        <div class="xbars">${daily.map((v,i)=>`<div class="xbar-col" title="${i+1}일 ${won(v)}"><div class="xbar-track"><div class="xbar" style="height:${v/maxD*100}%"></div></div><span>${i+1}</span></div>`).join('')}</div>
+      </div>
+    </div>
+    <div class="panel"><h4>지출 내역</h4>
+      ${list.length?list.map(x=>`<div class="x-item" data-id="${x.id}"><i style="background:${xcatOf(x.cat).c}"></i><div class="x-main"><b>${esc(x.memo||xcatOf(x.cat).name)}</b><small>${x.date.slice(5).replace('-','/')} · ${xcatOf(x.cat).name}</small></div><strong>-${won(x.amount)}</strong></div>`).join(''):'<div class="ag-empty">이번 달 지출 내역이 없어요. + 지출 추가를 눌러 기록해 보세요.</div>'}
+    </div>`;
+}
+$('xp').onclick=e=>{
+  if(e.target.closest('#xAdd')){openXModal(null);return}
+  const it=e.target.closest('.x-item');
+  if(it)openXModal(xpenses.find(x=>x.id==it.dataset.id));
+};
+$('xCat').innerHTML=XCATS.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+
+function openXModal(e,date){
+  editingX=e;
+  $('xh').textContent=e?'지출 수정':'지출 추가';
+  $('xAmt').value=e?e.amount:'';
+  const base=(sel.getFullYear()===cur.getFullYear()&&sel.getMonth()===cur.getMonth())?sel:cur;
+  $('xDate').value=e?e.date:(date||key(base));
+  $('xCat').value=e?e.cat:'food';
+  $('xMemo').value=e?e.memo||'':'';
+  $('xDel').hidden=!e;
+  $('xModal').classList.add('on');
+  if(!isMobile())$('xAmt').focus();
+}
+const closeX=()=>$('xModal').classList.remove('on');
+$('xCancel').onclick=closeX;
+$('xModal').onclick=e=>{if(e.target===$('xModal'))closeX()};
+$('xSave').onclick=()=>{
+  const amount=Math.round(+$('xAmt').value);
+  if(!(amount>0)){$('xAmt').focus();return}
+  const o={amount,date:$('xDate').value||key(today),cat:$('xCat').value,memo:$('xMemo').value.trim()};
+  if(editingX)Object.assign(editingX,o);else xpenses.push({id:Date.now(),...o});
+  saveX();closeX();render();
+};
+$('xDel').onclick=()=>{xpenses=xpenses.filter(x=>x!==editingX);saveX();closeX();render()};
+
+function renderYear(){
+  const y=cur.getFullYear();
+  $('title').textContent=`${y}년`;
+  $('dows').style.display='none';$('cal').style.gridTemplateRows='1fr';
+  const w=$('weeks');w.className='year';w.style.gridTemplateRows='';w.innerHTML='';
+  for(let m=0;m<12;m++){
+    const first=new Date(y,m,1),start=new Date(y,m,1-first.getDay());
+    let h=`<div class="mb" data-m="${m}"><h5>${m+1}월</h5><div class="mg">`+
+      '일월화수목금토'.split('').map(c=>`<div class="dw">${c}</div>`).join('');
+    for(let i=0;i<42;i++){
+      const d=new Date(start);d.setDate(start.getDate()+i);
+      const k=key(d),dow=d.getDay(),evs=eventsOn(k);
+      const cls=[d.getMonth()!==m?'o':'',dow===0||holiday(d)?'sun':dow===6?'sat':'',k===key(today)?'t':''].join(' ');
+      h+=`<div class="d ${cls}">${d.getDate()}${evs.length?`<i style="background:${calOf(evs[0].cal).c}"></i>`:''}</div>`;
+    }
+    h+='</div></div>';
+    w.insertAdjacentHTML('beforeend',h);
+  }
+  w.querySelectorAll('.mb').forEach(b=>b.onclick=()=>{cur=new Date(y,+b.dataset.m,1);setView('month')});
+}
+
+function renderMonth(){
+  const y=cur.getFullYear(),m=cur.getMonth();
+  $('title').textContent=`${y}. ${m+1}.`;
+  $('dows').style.display='';$('cal').style.gridTemplateRows='';
+  const first=new Date(y,m,1), start=new Date(y,m,1-first.getDay());
+  const rows=Math.ceil((first.getDay()+new Date(y,m+1,0).getDate())/7);
+  const w=$('weeks');w.className='weeks';w.style.gridTemplateRows=`repeat(${rows},1fr)`;w.innerHTML='';
+  const max=3;
+  for(let i=0;i<rows*7;i++){
+    const d=new Date(start);d.setDate(start.getDate()+i);
+    const k=key(d),h=holiday(d),evs=eventsOn(k),dow=d.getDay();
+    const c=document.createElement('div');
+    c.className='cell'+(d.getMonth()!==m?' other':'')+(dow===0?' sun':dow===6?' sat':'')+(h?' hol':'')+(k===key(today)?' today':'')+(k===key(sel)?' sel':'');
+    c.innerHTML=`<span class="num">${d.getDate()}</span>${h?`<span class="hn">${esc(h)}</span>`:''}`+
+      `<div class="evs">`+evs.slice(0,max).map(e=>`<div class="ev" data-id="${e.id}" style="--c:${calOf(e.cal).c}">${e.time?`<b>${e.time}</b>`:''}<span class="tx">${e.img?'🖼 ':''}${esc(e.title)}</span></div>`).join('')+`</div>`+
+      (evs.length>max?`<div class="more">+${evs.length-max}개 더보기</div>`:'');
+    c.onclick=ev=>{
+      const el=ev.target.closest('.ev');
+      if(el){openModal(events.find(e=>e.id==el.dataset.id));return}
+      sel=new Date(d);
+      if(isMobile()){render();return}
+      openModal(null,k);renderMini();
+    };
+    w.appendChild(c);
+  }
+  renderMini();
+}
+
+function renderMini(){
+  const y=cur.getFullYear(),m=cur.getMonth();
+  $('mt').textContent=`${y}.${pad(m+1)}`;
+  const first=new Date(y,m,1),start=new Date(y,m,1-first.getDay());
+  let h='일월화수목금토'.split('').map(c=>`<div class="dow">${c}</div>`).join('');
+  for(let i=0;i<42;i++){
+    const d=new Date(start);d.setDate(start.getDate()+i);
+    const k=key(d),dow=d.getDay();
+    h+=`<div class="d${d.getMonth()!==m?' other':''}${dow===0||holiday(d)?' sun':dow===6?' sat':''}${k===key(today)?' today':''}${k===key(sel)?' sel':''}" data-k="${k}">${d.getDate()}</div>`;
+  }
+  $('mg').innerHTML=h;
+  $('mg').querySelectorAll('.d').forEach(el=>el.onclick=()=>{
+    const [a,b,c]=el.dataset.k.split('-');sel=new Date(a,b-1,c);cur=new Date(a,b-1,1);
+    closeSide();render();
+  });
+}
+
+/* 모바일: 선택한 날의 일정 목록 */
+function renderAgenda(){
+  const el=$('agenda');
+  el.hidden=view!=='month';
+  if(el.hidden)return;
+  const evs=eventsOn(key(sel));
+  el.innerHTML=`<h3>${sel.getMonth()+1}월 ${sel.getDate()}일 (${'일월화수목금토'[sel.getDay()]})<button class="pill" id="agAdd">+ 추가</button></h3>`+
+    (evs.length?evs.map(e=>`<div class="ag-item" data-id="${e.id}" style="--c:${calOf(e.cal).c}"><b>${e.time||'종일'}</b> ${esc(e.title)}<small>${esc(calOf(e.cal).name)}${e.memo?' · '+esc(e.memo.slice(0,40)):''}</small></div>`).join(''):`<div class="ag-empty">일정이 없어요</div>`);
+}
+$('agenda').onclick=ev=>{
+  if(ev.target.closest('#agAdd')){openModal(null,key(sel));return}
+  const it=ev.target.closest('.ag-item');
+  if(it)openModal(events.find(e=>e.id==it.dataset.id));
+};
+
+/* ---------- 연/월 전환 ---------- */
+function setView(v){
+  view=v;
+  $('vY').classList.toggle('on',v==='year');$('vM').classList.toggle('on',v==='month');$('vX').classList.toggle('on',v==='exp');
+  render();
+}
+
+/* ---------- 일정 모달 ---------- */
+function openModal(e,date){
+  editing=e;
+  $('mh').textContent=e?'일정 수정':'일정 쓰기';
+  $('fTitle').value=e?e.title:'';
+  $('fStart').value=e?e.start:(date||key(sel));
+  $('fEnd').value=e?e.end:(date||key(sel));
+  $('fTime').value=e?e.time||'':'';
+  $('fCal').value=e?e.cal:'my';
+  $('fMemo').value=e?e.memo||'':'';
+  pendingImg=e?e.img||'':'';
+  $('fImgPrev').src=pendingImg;$('fImgBox').hidden=!pendingImg;
+  $('fDel').hidden=!e;
+  $('modal').classList.add('on');
+  if(!isMobile())$('fTitle').focus();
+}
+const closeModal=()=>$('modal').classList.remove('on');
+$('fCancel').onclick=closeModal;
+$('modal').onclick=e=>{if(e.target===$('modal'))closeModal()};
+$('fSave').onclick=()=>{
+  const title=$('fTitle').value.trim();
+  if(!title){$('fTitle').focus();return}
+  let s=$('fStart').value||key(sel),en=$('fEnd').value||s;if(en<s)en=s;
+  const o={title,start:s,end:en,time:$('fTime').value,cal:$('fCal').value,memo:$('fMemo').value,img:pendingImg||''};
+  if(editing)Object.assign(editing,o);else events.push({id:Date.now(),...o});
+  save();closeModal();render();
+};
+$('fDel').onclick=()=>{events=events.filter(e=>e!==editing);save();closeModal();render()};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){closeModal();closeX();closeSide()}
+  if(e.key==='Enter'&&$('modal').classList.contains('on')&&e.target.id==='fTitle')$('fSave').click();
+});
+
+/* 이미지: 1024px 이하 JPEG로 줄여서 저장 공간 절약 */
+function compress(file){
+  return new Promise(res=>{
+    const r=new FileReader();
+    r.onload=()=>{
+      const im=new Image();
+      im.onload=()=>{
+        const s=Math.min(1,1024/Math.max(im.width,im.height));
+        const c=document.createElement('canvas');
+        c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
+        const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+        x.drawImage(im,0,0,c.width,c.height);
+        res(c.toDataURL('image/jpeg',.82));
+      };
+      im.src=r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+$('fImg').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  pendingImg=await compress(f);$('fImgPrev').src=pendingImg;$('fImgBox').hidden=false;e.target.value='';
+};
+$('fImgRm').onclick=()=>{pendingImg='';$('fImgBox').hidden=true};
+
+/* ---------- 사이드바(모바일 드로어) ---------- */
+function openSide(){$('side').classList.add('open');$('scrim').classList.add('on')}
+function closeSide(){$('side').classList.remove('open');$('scrim').classList.remove('on')}
+$('menuBtn').onclick=openSide;
+$('scrim').onclick=closeSide;
+
+/* ---------- 이동/버튼 ---------- */
+const go=n=>{
+  cur=view==='year'?new Date(cur.getFullYear()+n,0,1):new Date(cur.getFullYear(),cur.getMonth()+n,1);
+  render();
+};
+$('prev').onclick=$('mp').onclick=()=>go(-1);
+$('next').onclick=$('mn').onclick=()=>go(1);
+$('todayBtn').onclick=()=>{cur=new Date(today.getFullYear(),today.getMonth(),1);sel=new Date(today);render()};
+$('writeBtn').onclick=()=>{closeSide();openModal(null)};
+$('fab').onclick=()=>view==='exp'?openXModal(null):openModal(null,key(sel));
+$('q').oninput=e=>{query=e.target.value.trim();render()};
+$('vY').onclick=()=>setView('year');
+$('vM').onclick=()=>setView('month');
+$('vX').onclick=()=>setView('exp');
+$('printBtn').onclick=()=>window.print();
+
+/* ---------- 테마 ---------- */
+const setTheme=t=>{
+  document.documentElement.dataset.theme=t;
+  $('theme').textContent=t==='dark'?'☀️':'🌙';
+  store.set('ncal-theme',t);
+};
+$('theme').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+setTheme(store.get('ncal-theme',matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'));
+
+renderCalList();
+render();
+</script>
+</body>
+</html>
